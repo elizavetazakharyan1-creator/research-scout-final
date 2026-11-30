@@ -8,15 +8,20 @@
 // hosting already compresses at the edge.
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { nitro } from "nitro/vite";
 
 export default defineConfig({
-  nitro: { preset: "node-server" },
+  // Disable the wrapper's built-in nitro registration (which sets defaultPreset: "cloudflare-module")
+  // and register the official nitro() Vite plugin directly so Vercel auto-detection works seamlessly
+  // while non-Vercel/Cloud Run builds still fall back to Nitro's default Node server preset.
+  nitro: false,
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
     server: { entry: "server" },
   },
   vite: {
+    plugins: [nitro()],
     server: {
       host: "0.0.0.0",
       port: 3000,
