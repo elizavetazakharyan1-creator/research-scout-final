@@ -1,0 +1,17 @@
+ALTER TABLE public.profiles ADD COLUMN email text NOT NULL DEFAULT '';
+UPDATE public.profiles p SET email=COALESCE(u.email,'') FROM auth.users u WHERE p.id=u.id;
+CREATE OR REPLACE FUNCTION public.create_research_profile() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$ BEGIN INSERT INTO public.profiles(id, email, display_name) VALUES (NEW.id, COALESCE(NEW.email,''), COALESCE(NEW.raw_user_meta_data->>'display_name','')); RETURN NEW; END; $$;
+CREATE FUNCTION public.sync_research_profile_email() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$ BEGIN UPDATE public.profiles SET email=COALESCE(NEW.email,'') WHERE id=NEW.id; RETURN NEW; END; $$;
+CREATE TRIGGER sync_research_profile_email AFTER UPDATE OF email ON auth.users FOR EACH ROW EXECUTE FUNCTION public.sync_research_profile_email();
+REVOKE UPDATE ON public.profiles FROM authenticated;
+GRANT UPDATE(display_name) ON public.profiles TO authenticated;
+GRANT DELETE ON public.profiles TO authenticated;
+CREATE POLICY profiles_own_delete ON public.profiles FOR DELETE TO authenticated USING(id=(SELECT auth.uid()));
+ALTER TABLE public.research_projects ADD COLUMN updated_at timestamptz NOT NULL DEFAULT now();
+ALTER TABLE public.saved_papers ADD COLUMN openalex_id text;
+ALTER TABLE public.research_notes ADD COLUMN title text NOT NULL DEFAULT '';
+ALTER TABLE public.research_notes ADD COLUMN color text NOT NULL DEFAULT 'lavender' CHECK(color IN ('lavender','mint','lemon'));
+ALTER TABLE public.research_notes ADD COLUMN created_at timestamptz NOT NULL DEFAULT now();
+CREATE FUNCTION public.touch_research_updated_at() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$ BEGIN NEW.updated_at=now(); RETURN NEW; END; $$;
+CREATE TRIGGER touch_project BEFORE UPDATE ON public.research_projects FOR EACH ROW EXECUTE FUNCTION public.touch_research_updated_at();
+CREATE TRIGGER touch_note BEFORE UPDATE ON public.research_notes FOR EACH ROW EXECUTE FUNCTION public.touch_research_updated_at();
